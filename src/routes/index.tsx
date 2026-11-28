@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useNavigate, useSearch } from "@tanstack/react-router";
 import {
   AlertCircle,
   ArrowRight,
@@ -56,6 +56,10 @@ import { supabase } from "@/integrations/supabase/client";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/")({
+  validateSearch: (search: Record<string, unknown>) => ({
+    r: typeof search["r"] === "string" ? search["r"] : undefined,
+    n: typeof search["n"] === "string" ? search["n"] : undefined,
+  }),
   head: () => ({
     meta: [
       { title: "XeroxExpress — College printing made easy" },
@@ -140,7 +144,19 @@ function formatFileSize(bytes: number): string {
 }
 
 function Index() {
-  const [studentSession, setStudentSession] = useState<StudentSession | null>(null);
+  const navigate = useNavigate({ from: "/" });
+  const search = useSearch({ from: "/" });
+
+  // Derive session from URL params (works on SSR too — no localStorage needed)
+  const urlRollNo =
+    typeof search.r === "string" && /^[A-Z0-9][A-Z0-9/-]{2,23}$/i.test(search.r.trim())
+      ? search.r.trim().toUpperCase()
+      : null;
+  const urlName = typeof search.n === "string" ? search.n.trim() : "";
+
+  const [studentSession, setStudentSession] = useState<StudentSession | null>(
+    urlRollNo ? { rollNo: urlRollNo, name: urlName } : null,
+  );
   const [rollNoInput, setRollNoInput] = useState("");
   const [nameInput, setNameInput] = useState("");
   const [authError, setAuthError] = useState<string | null>(null);
@@ -158,23 +174,40 @@ function Index() {
     },
   ]);
 
-  // Hydrate saved student Roll No session on client mount
+  // Sync session: URL params take priority; fall back to localStorage for direct visits
   useEffect(() => {
+    if (urlRollNo) {
+      // Session already set from URL params in initial useState — just persist to localStorage
+      try {
+        window.localStorage.setItem(
+          STUDENT_SESSION_STORAGE_KEY,
+          JSON.stringify({ rollNo: urlRollNo, name: urlName }),
+        );
+      } catch {
+        // Ignore storage quota issues
+      }
+      return;
+    }
+    // No URL params — try to restore from localStorage (returning visitor, direct link)
     try {
       const saved = window.localStorage.getItem(STUDENT_SESSION_STORAGE_KEY);
       if (saved) {
         const parsed = JSON.parse(saved) as Partial<StudentSession>;
         if (typeof parsed.rollNo === "string" && parsed.rollNo.trim().length >= 3) {
-          setStudentSession({
-            rollNo: parsed.rollNo.trim().toUpperCase(),
-            name: typeof parsed.name === "string" ? parsed.name.trim() : "",
+          const restoredRollNo = parsed.rollNo.trim().toUpperCase();
+          const restoredName = typeof parsed.name === "string" ? parsed.name.trim() : "";
+          setStudentSession({ rollNo: restoredRollNo, name: restoredName });
+          // Reflect in URL so SSR refresh also works
+          void navigate({
+            search: { r: restoredRollNo, n: restoredName || undefined },
+            replace: true,
           });
         }
       }
     } catch {
       // Ignore invalid local storage state
     }
-  }, []);
+  }, [urlRollNo, urlName, navigate]);
 
   // Sync recent orders from Supabase on mount
   useEffect(() => {
@@ -209,7 +242,13 @@ function Index() {
       name: nameInput.trim(),
     };
     setAuthError(null);
+    // Set state immediately (for SPA navigation)
     setStudentSession(session);
+    // Also navigate to URL with params so SSR reload works
+    void navigate({
+      search: { r: session.rollNo, n: session.name || undefined },
+      replace: true,
+    });
     try {
       window.localStorage.setItem(STUDENT_SESSION_STORAGE_KEY, JSON.stringify(session));
     } catch {
@@ -223,6 +262,8 @@ function Index() {
     setActiveToken(null);
     setRollNoInput("");
     setNameInput("");
+    // Clear URL params so SSR reload also shows login form
+    void navigate({ search: {}, replace: true });
     try {
       window.localStorage.removeItem(STUDENT_SESSION_STORAGE_KEY);
     } catch {
