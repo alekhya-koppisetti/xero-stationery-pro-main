@@ -21,8 +21,6 @@ import {
   PenLine,
   Plus,
   Printer,
-  QrCode,
-  ShieldCheck,
   ShoppingBag,
   Smartphone,
   Trash2,
@@ -560,10 +558,6 @@ function StudentPortal({
   const [paymentMethod, setPaymentMethod] = useState<
     "UPI" | "Card" | "Student Wallet" | "Cash at Counter"
   >("UPI");
-  const [paymentStep, setPaymentStep] = useState<"select" | "verify">("select");
-  const [upiId, setUpiId] = useState("student@okaxis");
-  const [cardOtp, setCardOtp] = useState("");
-  const [paymentNotice, setPaymentNotice] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const stationeryAddonOptions = [
@@ -708,13 +702,11 @@ function StudentPortal({
         totalAmount: total,
       });
 
-      setPaymentNotice(null);
       toast.success(
         paymentStatus === "unpaid_counter"
           ? `Order placed! Pay ₹${total} cash at Block C counter.`
           : "Payment completed! Order submitted to print queue.",
       );
-      setPaymentStep("select");
       setPaymentOpen(false);
       clearAllDocs();
       setStationeryAddons([]);
@@ -724,14 +716,6 @@ function StudentPortal({
     } finally {
       setIsSubmitting(false);
     }
-  };
-
-  const cancelUnpaidPayment = () => {
-    setPaymentOpen(false);
-    setPaymentStep("select");
-    setCardOtp("");
-    setPaymentNotice("Payment cancelled — order not placed");
-    toast.error("Payment cancelled — order not placed");
   };
 
   const copyTokenToClipboard = (tokenText: string) => {
@@ -1160,22 +1144,10 @@ function StudentPortal({
             <Button
               className="mt-6 w-full bg-primary-foreground font-bold text-primary hover:bg-primary-foreground/90"
               disabled={docs.length === 0 && stationeryCost === 0}
-              onClick={() => {
-                setPaymentStep("select");
-                setPaymentNotice(null);
-                setPaymentOpen(true);
-              }}
+              onClick={() => setPaymentOpen(true)}
             >
               Proceed to payment <ArrowRight className="ml-1 size-4" />
             </Button>
-            {paymentNotice && (
-              <p
-                role="alert"
-                className="mt-2 rounded-md bg-destructive/20 px-2.5 py-1.5 text-center text-xs font-semibold text-primary-foreground"
-              >
-                {paymentNotice}
-              </p>
-            )}
             {docs.length === 0 && stationeryCost === 0 && (
               <p className="mt-2 text-center text-xs text-primary-foreground/70">
                 Upload a document or choose stationery to continue
@@ -1366,206 +1338,74 @@ function StudentPortal({
       </section>
 
       {/* Payment dialog */}
-      <Dialog
-        open={paymentOpen}
-        onOpenChange={(open) => {
-          if (!open) {
-            if (paymentStep === "verify") {
-              cancelUnpaidPayment();
-            } else {
-              setPaymentOpen(false);
-            }
-            return;
-          }
-          setPaymentStep("select");
-          setPaymentOpen(true);
-        }}
-      >
+      <Dialog open={paymentOpen} onOpenChange={setPaymentOpen}>
         <DialogContent className="max-w-md">
-          {paymentStep === "select" ? (
-            <>
-              <DialogHeader>
-                <DialogTitle className="font-display text-xl">Complete your payment</DialogTitle>
-                <DialogDescription>
-                  Select payment method to submit order to the Xerox counter.
-                </DialogDescription>
-              </DialogHeader>
+          <DialogHeader>
+            <DialogTitle className="font-display text-xl">Complete your payment</DialogTitle>
+            <DialogDescription>
+              Select payment method to submit order to the Xerox counter.
+            </DialogDescription>
+          </DialogHeader>
 
-              <div className="space-y-2.5 py-2">
-                {(
-                  [
-                    { name: "UPI", icon: Smartphone, desc: "GPay, PhonePe, Paytm" },
-                    { name: "Card", icon: CreditCard, desc: "Debit / Credit / Campus Card" },
-                    {
-                      name: "Student Wallet",
-                      icon: WalletCards,
-                      desc: "Instant campus wallet balance",
-                    },
-                    {
-                      name: "Cash at Counter",
-                      icon: Banknote,
-                      desc: `Pay ₹${total} cash at Block C before printing`,
-                    },
-                  ] as const
-                ).map(({ name, icon: Icon, desc }) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setPaymentMethod(name)}
-                    className={cn(
-                      "flex w-full items-center gap-3 rounded-md border p-3.5 text-left transition-colors",
-                      paymentMethod === name
-                        ? "border-primary bg-primary/5 shadow-xs"
-                        : "border-border hover:bg-muted",
-                    )}
-                  >
-                    <div className="grid size-10 place-items-center rounded-md bg-muted">
-                      <Icon className="size-5" />
-                    </div>
-                    <div className="flex-1">
-                      <span className="block font-semibold">{name}</span>
-                      <span className="text-xs text-muted-foreground">{desc}</span>
-                    </div>
-                    {paymentMethod === name && <CheckCircle2 className="size-5 text-primary" />}
-                  </button>
-                ))}
-              </div>
-
-              <div className="flex items-center justify-between rounded-md bg-muted p-4">
-                <span className="text-sm text-muted-foreground">Amount payable</span>
-                <strong className="font-display text-2xl font-bold">₹{total}</strong>
-              </div>
-
-              <DialogFooter>
-                <Button
-                  variant="outline"
-                  onClick={() => setPaymentOpen(false)}
-                  disabled={isSubmitting}
-                >
-                  Cancel
-                </Button>
-                {paymentMethod === "Cash at Counter" ? (
-                  <Button onClick={() => completePayment("unpaid_counter")} disabled={isSubmitting}>
-                    {isSubmitting ? "Placing order..." : `Place Cash Order (₹${total})`}
-                  </Button>
-                ) : (
-                  <Button onClick={() => setPaymentStep("verify")} disabled={isSubmitting}>
-                    {`Pay ₹${total}`}
-                  </Button>
+          <div className="space-y-2.5 py-2">
+            {(
+              [
+                { name: "UPI", icon: Smartphone, desc: "GPay, PhonePe, Paytm" },
+                { name: "Card", icon: CreditCard, desc: "Debit / Credit / Campus Card" },
+                {
+                  name: "Student Wallet",
+                  icon: WalletCards,
+                  desc: "Instant campus wallet balance",
+                },
+                {
+                  name: "Cash at Counter",
+                  icon: Banknote,
+                  desc: `Pay ₹${total} cash at Block C before printing`,
+                },
+              ] as const
+            ).map(({ name, icon: Icon, desc }) => (
+              <button
+                key={name}
+                type="button"
+                onClick={() => setPaymentMethod(name)}
+                className={cn(
+                  "flex w-full items-center gap-3 rounded-md border p-3.5 text-left transition-colors",
+                  paymentMethod === name
+                    ? "border-primary bg-primary/5 shadow-xs"
+                    : "border-border hover:bg-muted",
                 )}
-              </DialogFooter>
-            </>
-          ) : (
-            <>
-              <DialogHeader>
-                <DialogTitle className="font-display text-xl">Verify your payment</DialogTitle>
-                <DialogDescription>
-                  Complete {paymentMethod} verification of ₹{total} before your order is sent to the
-                  counter.
-                </DialogDescription>
-              </DialogHeader>
-
-              <div className="space-y-4 py-2">
-                {paymentMethod === "UPI" && (
-                  <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
-                    <div className="flex items-center gap-4">
-                      <div className="grid size-20 shrink-0 place-items-center rounded-md border border-border bg-card text-foreground shadow-xs">
-                        <QrCode className="size-12" />
-                      </div>
-                      <div className="space-y-1 text-xs">
-                        <p className="font-bold text-foreground">Scan QR with any UPI app</p>
-                        <p className="text-muted-foreground">Merchant: xerox.blockc@okaxis</p>
-                        <p className="font-semibold text-primary">Amount: ₹{total}</p>
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor="upi-id-input" className="text-xs font-semibold">
-                        Or enter your UPI ID
-                      </label>
-                      <Input
-                        id="upi-id-input"
-                        type="text"
-                        value={upiId}
-                        onChange={(event) => setUpiId(event.target.value)}
-                        placeholder="e.g. 22cs101@okaxis"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {paymentMethod === "Card" && (
-                  <div className="space-y-3 rounded-lg border border-border bg-muted/40 p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="grid size-10 place-items-center rounded-md bg-primary/10 text-primary">
-                        <ShieldCheck className="size-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold">Card Authorization (•••• 4242)</p>
-                        <p className="text-xs text-muted-foreground">
-                          Approve ₹{total} via 3D Secure verification
-                        </p>
-                      </div>
-                    </div>
-                    <div className="space-y-1.5">
-                      <label htmlFor="card-otp-input" className="text-xs font-semibold">
-                        Simulated OTP
-                      </label>
-                      <Input
-                        id="card-otp-input"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={6}
-                        value={cardOtp}
-                        onChange={(event) => setCardOtp(event.target.value)}
-                        placeholder="Enter 4-6 digit OTP (optional)"
-                      />
-                    </div>
-                  </div>
-                )}
-
-                {paymentMethod === "Student Wallet" && (
-                  <div className="space-y-2 rounded-lg border border-border bg-muted/40 p-4">
-                    <div className="flex items-center gap-3">
-                      <div className="grid size-10 place-items-center rounded-md bg-primary/10 text-primary">
-                        <WalletCards className="size-5" />
-                      </div>
-                      <div>
-                        <p className="text-sm font-bold">Campus Wallet · {studentSession.rollNo}</p>
-                        <p className="text-xs text-muted-foreground">
-                          Confirm ₹{total} debit from your Student Wallet
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="flex items-center justify-between rounded-md bg-muted p-3 text-sm">
-                  <span className="text-muted-foreground">Order status</span>
-                  <span className="font-semibold text-amber-700 dark:text-amber-300">
-                    Awaiting payment confirmation
-                  </span>
+              >
+                <div className="grid size-10 place-items-center rounded-md bg-muted">
+                  <Icon className="size-5" />
                 </div>
-              </div>
+                <div className="flex-1">
+                  <span className="block font-semibold">{name}</span>
+                  <span className="text-xs text-muted-foreground">{desc}</span>
+                </div>
+                {paymentMethod === name && <CheckCircle2 className="size-5 text-primary" />}
+              </button>
+            ))}
+          </div>
 
-              <DialogFooter className="gap-2 sm:gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={cancelUnpaidPayment}
-                  disabled={isSubmitting}
-                >
-                  Cancel / Payment Failed
-                </Button>
-                <Button
-                  type="button"
-                  onClick={() => completePayment("paid")}
-                  disabled={isSubmitting}
-                >
-                  {isSubmitting ? "Placing order..." : "Payment Completed"}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
+          <div className="flex items-center justify-between rounded-md bg-muted p-4">
+            <span className="text-sm text-muted-foreground">Amount payable</span>
+            <strong className="font-display text-2xl font-bold">₹{total}</strong>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPaymentOpen(false)} disabled={isSubmitting}>
+              Cancel
+            </Button>
+            {paymentMethod === "Cash at Counter" ? (
+              <Button onClick={() => completePayment("unpaid_counter")} disabled={isSubmitting}>
+                {isSubmitting ? "Placing order..." : `Place Cash Order (₹${total})`}
+              </Button>
+            ) : (
+              <Button onClick={() => completePayment("paid")} disabled={isSubmitting}>
+                {isSubmitting ? "Processing..." : `Pay ₹${total}`}
+              </Button>
+            )}
+          </DialogFooter>
         </DialogContent>
       </Dialog>
     </main>

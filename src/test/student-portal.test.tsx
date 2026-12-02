@@ -109,7 +109,7 @@ describe("StudentPortal access, initial state, and multi-doc upload", () => {
     expect(screen.getByRole("button", { name: /Proceed to payment/i })).toBeDisabled();
   });
 
-  it("requires verification before placing UPI/Card/Wallet orders and blocks cancelled payments", async () => {
+  it("places online UPI/Card/Wallet orders immediately as Paid", async () => {
     renderIndexRoute("/?r=22CS101&n=Alekhya");
 
     // Add Exam Bluebook (x2) for ₹35
@@ -120,20 +120,8 @@ describe("StudentPortal access, initial state, and multi-doc upload", () => {
     expect(screen.getByText("Student Wallet")).toBeInTheDocument();
     expect(screen.getByText("Cash at Counter")).toBeInTheDocument();
 
-    // Clicking Pay ₹35 transitions to verification without creating the order
+    // Clicking Pay ₹35 places the order immediately with Paid status
     fireEvent.click(screen.getByRole("button", { name: "Pay ₹35" }));
-    expect(await screen.findByText("Verify your payment")).toBeInTheDocument();
-    expect(screen.getByText("No active order yet")).toBeInTheDocument();
-
-    // Cancelling blocks order creation and shows message
-    fireEvent.click(screen.getByRole("button", { name: "Cancel / Payment Failed" }));
-    expect(await screen.findByText("Payment cancelled — order not placed")).toBeInTheDocument();
-    expect(screen.getByText("No active order yet")).toBeInTheDocument();
-
-    // Now complete payment
-    fireEvent.click(screen.getByRole("button", { name: /Proceed to payment/i }));
-    fireEvent.click(await screen.findByRole("button", { name: "Pay ₹35" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Payment Completed" }));
 
     expect(await screen.findByText("1 order")).toBeInTheDocument();
     expect(screen.getAllByText("Paid").length).toBeGreaterThanOrEqual(1);
