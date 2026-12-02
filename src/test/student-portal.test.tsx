@@ -108,4 +108,47 @@ describe("StudentPortal access, initial state, and multi-doc upload", () => {
     expect(screen.getAllByText("₹0").length).toBeGreaterThanOrEqual(2);
     expect(screen.getByRole("button", { name: /Proceed to payment/i })).toBeDisabled();
   });
+
+  it("requires verification before placing UPI/Card/Wallet orders and blocks cancelled payments", async () => {
+    renderIndexRoute("/?r=22CS101&n=Alekhya");
+
+    // Add Exam Bluebook (x2) for ₹35
+    fireEvent.click(await screen.findByText("Exam Bluebook (x2)"));
+    fireEvent.click(screen.getByRole("button", { name: /Proceed to payment/i }));
+
+    expect(await screen.findByText("Complete your payment")).toBeInTheDocument();
+    expect(screen.getByText("Student Wallet")).toBeInTheDocument();
+    expect(screen.getByText("Cash at Counter")).toBeInTheDocument();
+
+    // Clicking Pay ₹35 transitions to verification without creating the order
+    fireEvent.click(screen.getByRole("button", { name: "Pay ₹35" }));
+    expect(await screen.findByText("Verify your payment")).toBeInTheDocument();
+    expect(screen.getByText("No active order yet")).toBeInTheDocument();
+
+    // Cancelling blocks order creation and shows message
+    fireEvent.click(screen.getByRole("button", { name: "Cancel / Payment Failed" }));
+    expect(await screen.findByText("Payment cancelled — order not placed")).toBeInTheDocument();
+    expect(screen.getByText("No active order yet")).toBeInTheDocument();
+
+    // Now complete payment
+    fireEvent.click(screen.getByRole("button", { name: /Proceed to payment/i }));
+    fireEvent.click(await screen.findByRole("button", { name: "Pay ₹35" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Payment Completed" }));
+
+    expect(await screen.findByText("1 order")).toBeInTheDocument();
+    expect(screen.getAllByText("Paid").length).toBeGreaterThanOrEqual(1);
+  });
+
+  it("supports Cash at Counter with unpaid_counter payment status", async () => {
+    renderIndexRoute("/?r=22CS102&n=Riya");
+
+    fireEvent.click(await screen.findByText("Exam Bluebook (x2)"));
+    fireEvent.click(screen.getByRole("button", { name: /Proceed to payment/i }));
+
+    fireEvent.click(await screen.findByText("Cash at Counter"));
+    fireEvent.click(screen.getByRole("button", { name: "Place Cash Order (₹35)" }));
+
+    expect(await screen.findByText("1 order")).toBeInTheDocument();
+    expect(screen.getAllByText("Pay ₹35 Cash at Counter").length).toBeGreaterThanOrEqual(1);
+  });
 });

@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 export type OrderDbStatus =
   "pending" | "accepted" | "printing" | "binding" | "ready" | "collected" | "cancelled";
 
+export type PaymentStatus = "paid" | "unpaid_counter";
+
 export interface AppOrder {
   id: string;
   orderNumber: string;
@@ -19,6 +21,7 @@ export interface AppOrder {
   binding: "none" | "staple" | "spiral";
   stationeryItems: string[];
   status: OrderDbStatus;
+  paymentStatus?: PaymentStatus;
   totalAmount: number;
   dueTime: string;
   createdAt: string;
@@ -119,16 +122,33 @@ export async function fetchOrdersFromSupabase(): Promise<AppOrder[]> {
 
   return data.map((item) => {
     let noteItems: string[] = [];
-    if (item.notes && item.notes.startsWith("Stationery:")) {
-      noteItems = item.notes
-        .replace("Stationery:", "")
-        .split(",")
-        .map((s) => s.trim());
+    let studentLabel = "Campus Student";
+    let paymentStatus: PaymentStatus = "paid";
+
+    if (item.notes) {
+      const parts = item.notes.split("|").map((part) => part.trim());
+      for (const part of parts) {
+        if (part.startsWith("Student:")) {
+          studentLabel = part.replace("Student:", "").trim() || "Campus Student";
+        } else if (part.startsWith("Payment:")) {
+          const parsedPay = part.replace("Payment:", "").trim();
+          if (parsedPay === "unpaid_counter" || parsedPay === "paid") {
+            paymentStatus = parsedPay;
+          }
+        } else if (part.startsWith("Stationery:")) {
+          noteItems = part
+            .replace("Stationery:", "")
+            .split(",")
+            .map((s) => s.trim())
+            .filter(Boolean);
+        }
+      }
     }
+
     return {
       id: item.id,
       orderNumber: item.order_number,
-      student: "Campus Student",
+      student: studentLabel,
       documentName: item.document_name,
       pageCount: item.page_count,
       copies: item.copies,
@@ -138,6 +158,7 @@ export async function fetchOrdersFromSupabase(): Promise<AppOrder[]> {
       binding: (item.binding as "none" | "staple" | "spiral") || "none",
       stationeryItems: noteItems,
       status: item.status as OrderDbStatus,
+      paymentStatus,
       totalAmount: Number(item.total_amount),
       dueTime:
         item.status === "ready" ? "Ready now" : item.status === "collected" ? "Done" : "15 min",
@@ -148,6 +169,14 @@ export async function fetchOrdersFromSupabase(): Promise<AppOrder[]> {
 
 /** Inserts a newly placed print order into Supabase and returns the persisted id if available. */
 export async function insertOrderToSupabase(order: AppOrder): Promise<string | null> {
+  const noteSegments = [
+    `Student: ${order.student}`,
+    `Payment: ${order.paymentStatus ?? "paid"}`,
+    ...(order.stationeryItems.length > 0
+      ? [`Stationery: ${order.stationeryItems.join(", ")}`]
+      : []),
+  ];
+
   const { data, error } = await supabase
     .from("print_orders")
     .insert({
@@ -162,10 +191,7 @@ export async function insertOrderToSupabase(order: AppOrder): Promise<string | n
       binding: order.binding,
       total_amount: order.totalAmount,
       status: order.status,
-      notes:
-        order.stationeryItems.length > 0
-          ? `Student: ${order.student} | Stationery: ${order.stationeryItems.join(", ")}`
-          : `Student: ${order.student}`,
+      notes: noteSegments.join(" | "),
       user_id: "110721e5-4bdf-475c-909c-cda4cfd6832d",
     })
     .select("id")
@@ -259,6 +285,32 @@ export function Status({ status }: { status: OrderDbStatus }) {
       )}
     >
       {config.label}
+    </span>
+  );
+}
+
+/** Badge showing whether an order is paid or needs cash collection at the counter. */
+export function PaymentBadge({
+  paymentStatus,
+  totalAmount,
+  audience = "staff",
+}: {
+  paymentStatus?: PaymentStatus;
+  totalAmount: number;
+  audience?: "staff" | "student";
+}) {
+  if (paymentStatus === "unpaid_counter") {
+    return (
+      <span className="inline-flex w-fit items-center rounded-full border border-amber-500/40 bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-800 dark:text-amber-300">
+        {audience === "staff"
+          ? `Collect ₹${totalAmount} Cash`
+          : `Pay ₹${totalAmount} Cash at Counter`}
+      </span>
+    );
+  }
+  return (
+    <span className="inline-flex w-fit items-center rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-bold text-emerald-700 dark:text-emerald-300">
+      Paid
     </span>
   );
 }

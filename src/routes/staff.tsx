@@ -24,6 +24,7 @@ import {
   Legend,
   Metric,
   OptionGroup,
+  PaymentBadge,
   Status,
   fetchOrdersFromSupabase,
   initialOrders,
@@ -514,11 +515,15 @@ function StaffDashboard({
                   {index + 1}
                 </div>
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <p className="font-semibold">{item.student}</p>
                     <span className="font-mono text-xs font-bold text-muted-foreground">
                       {item.orderNumber}
                     </span>
+                    <PaymentBadge
+                      paymentStatus={item.paymentStatus}
+                      totalAmount={item.totalAmount}
+                    />
                   </div>
                   <p className="max-w-md truncate text-xs text-muted-foreground">
                     {item.documentName} ·{" "}
@@ -678,12 +683,16 @@ function StaffDashboard({
                 className="flex flex-col gap-2 py-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-semibold">{item.student}</p>
                     <span className="font-mono text-xs font-bold text-muted-foreground">
                       {item.orderNumber}
                     </span>
                     <Status status={item.status} />
+                    <PaymentBadge
+                      paymentStatus={item.paymentStatus}
+                      totalAmount={item.totalAmount}
+                    />
                   </div>
                   <p className="mt-0.5 text-xs text-muted-foreground">
                     {item.documentName} · ₹{item.totalAmount} ·{" "}
