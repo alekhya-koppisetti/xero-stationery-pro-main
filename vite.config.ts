@@ -10,8 +10,5 @@ export default defineConfig({
   nitro: { preset: "node-server" },
   tanstackStart: {
     client: { entry: "src/client.tsx" },
-    server: { entry: "src/server.ts" },
-    // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
-    // nitro/vite builds from this
   },
 });

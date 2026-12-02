@@ -9,7 +9,20 @@ type ServerEntry = {
 
 let serverEntryPromise: Promise<ServerEntry> | undefined;
 
+type NitroViteEnvs = {
+  ssr?: {
+    fetch: (request: Request) => Promise<Response> | Response;
+  };
+};
+
 async function getServerEntry(): Promise<ServerEntry> {
+  const ssrService = (globalThis as { __nitro_vite_envs__?: NitroViteEnvs }).__nitro_vite_envs__
+    ?.ssr;
+  if (ssrService) {
+    return {
+      fetch: (request) => ssrService.fetch(request),
+    };
+  }
   if (!serverEntryPromise) {
     serverEntryPromise = import("@tanstack/react-start/server-entry").then(
       (m) => (m.default ?? m) as ServerEntry,

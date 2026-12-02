@@ -1,3 +1,11 @@
+import {
+  createMemoryHistory,
+  createRootRoute,
+  createRoute,
+  createRouter,
+  Outlet,
+  RouterProvider,
+} from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -26,14 +34,29 @@ vi.mock("@/integrations/supabase/client", () => ({
 
 import { Route } from "@/routes/index";
 
+function renderIndexRoute(initialEntry = "/") {
+  const rootRoute = createRootRoute({ component: () => <Outlet /> });
+  const indexRoute = createRoute({
+    getParentRoute: () => rootRoute,
+    path: "/",
+    validateSearch: Route.options.validateSearch,
+    component: Route.options.component,
+  });
+  const router = createRouter({
+    routeTree: rootRoute.addChildren([indexRoute]),
+    history: createMemoryHistory({ initialEntries: [initialEntry] }),
+  });
+
+  return render(<RouterProvider router={router} />);
+}
+
 describe("StudentPortal access, initial state, and multi-doc upload", () => {
   beforeEach(() => {
     window.localStorage.clear();
   });
 
   it("hides the staff dashboard and prompts for student roll number at entry", async () => {
-    const Page = Route.options.component!;
-    render(<Page />);
+    renderIndexRoute("/");
 
     expect(await screen.findByLabelText("Roll Number")).toBeInTheDocument();
     expect(screen.queryByText(/Staff sign in/i)).not.toBeInTheDocument();
@@ -41,8 +64,7 @@ describe("StudentPortal access, initial state, and multi-doc upload", () => {
   });
 
   it("signs in with roll number, starts at 0 files selected and ₹0, and supports multiple docs", async () => {
-    const Page = Route.options.component!;
-    const { container } = render(<Page />);
+    const { container } = renderIndexRoute("/");
 
     fireEvent.change(await screen.findByLabelText("Roll Number"), {
       target: { value: "22cs101" },

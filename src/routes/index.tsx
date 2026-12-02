@@ -405,13 +405,14 @@ function Index() {
               </p>
             </div>
 
-            <form onSubmit={handleStudentLogin} className="space-y-4">
+            <form method="get" action="/" onSubmit={handleStudentLogin} className="space-y-4">
               <div className="space-y-2">
                 <label htmlFor="student-rollno" className="text-sm font-semibold">
                   Roll Number
                 </label>
                 <Input
                   id="student-rollno"
+                  name="r"
                   type="text"
                   placeholder="e.g. 22CS101 or 2026-CS-042"
                   value={rollNoInput}
@@ -429,6 +430,7 @@ function Index() {
                 </label>
                 <Input
                   id="student-name"
+                  name="n"
                   type="text"
                   placeholder="e.g. Alekhya"
                   value={nameInput}
